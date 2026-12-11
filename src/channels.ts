@@ -146,7 +146,7 @@ export const readUserChannels = async (): Promise<SdkResult<ChannelRow[]>> => {
 
 /**
  * Fetches every track of a channel (or the newest `limit`), newest first.
- * Counts them, then fetches all pages in parallel to get past the server's row cap.
+ * Pages through the server's row cap.
  */
 export async function readChannelTracks(
 	slug: string,
@@ -154,25 +154,21 @@ export async function readChannelTracks(
 ): Promise<SdkResult<Track[]>> {
 	if (!slug) return {data: null, error: {message: 'Missing channel slug'}}
 	const pageSize = 1000
-	const {count, error} = await supabase
-		.from('channel_tracks')
-		.select('*', {count: 'exact', head: true})
-		.eq('slug', slug)
-	if (error) return {data: null, error}
-	const total = Math.min(count ?? 0, limit)
-	const pages = Array.from({length: Math.ceil(total / pageSize)}, (_, i) =>
-		supabase
+	const tracks: Track[] = []
+	for (let from = 0; from < limit; from += pageSize) {
+		const to = Math.min(from + pageSize, limit) - 1
+		const {data, error} = await supabase
 			.from('channel_tracks')
 			.select('*')
 			.eq('slug', slug)
 			.order('created_at', {ascending: false})
 			.order('id', {ascending: false})
-			.range(i * pageSize, Math.min((i + 1) * pageSize, total) - 1)
-	)
-	const results = await Promise.all(pages)
-	const failed = results.find((r) => r.error)
-	if (failed?.error) return {data: null, error: failed.error}
-	return {data: results.flatMap((r) => r.data as Track[]), error: null}
+			.range(from, to)
+		if (error) return {data: null, error}
+		tracks.push(...(data as Track[]))
+		if (data.length <= to - from) break
+	}
+	return {data: tracks, error: null}
 }
 
 /**
