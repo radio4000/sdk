@@ -148,11 +148,12 @@ export const readUserChannels = async (): Promise<SdkResult<ChannelRow[]>> => {
  * Fetches every track of a channel (or the newest `limit`), newest first.
  * Counts them, then fetches all pages in parallel to get past the server's row cap.
  */
-export async function readAllChannelTracks(
+export async function readChannelTracks(
 	slug: string,
-	limit = Infinity,
-	pageSize = 1000
+	limit = Infinity
 ): Promise<SdkResult<Track[]>> {
+	if (!slug) return {data: null, error: {message: 'Missing channel slug'}}
+	const pageSize = 1000
 	const {count, error} = await supabase
 		.from('channel_tracks')
 		.select('*', {count: 'exact', head: true})
@@ -172,17 +173,6 @@ export async function readAllChannelTracks(
 	const failed = results.find((r) => r.error)
 	if (failed?.error) return {data: null, error: failed.error}
 	return {data: results.flatMap((r) => r.data as Track[]), error: null}
-}
-
-/**
- * Fetches tracks by channel slug, all of them unless limited.
- */
-export async function readChannelTracks(
-	slug: string,
-	limit = Infinity
-): Promise<SdkResult<Track[]>> {
-	if (!slug) return {data: null, error: {message: 'Missing channel slug'}}
-	return readAllChannelTracks(slug, limit)
 }
 
 /**
