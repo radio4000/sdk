@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.9.1 - 2026-12-11
+
+- `readChannelTracks` returns every track of a channel, paging past the 4000-row cap, so `createChannelBackup` no longer stops at 4000. A given limit still works.
+
 ## v0.9.0 - 2026-11-10
 
 - `searchTracks` finds tracks by any mix of channels, tags, mentions and words, with paging and a true total. It takes a search string like `@ko002 #techno #acid detroit` or `{channels, tags, mentions, text}`, and returns `{tracks, count}`.
