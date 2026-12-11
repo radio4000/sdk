@@ -145,19 +145,30 @@ export const readUserChannels = async (): Promise<SdkResult<ChannelRow[]>> => {
 }
 
 /**
- * Fetches tracks by channel slug
+ * Fetches every track of a channel (or the newest `limit`), newest first.
+ * Pages through the server's row cap.
  */
-export async function readChannelTracks(slug: string, limit = 5000): Promise<SdkResult<Track[]>> {
+export async function readChannelTracks(
+	slug: string,
+	limit = Infinity
+): Promise<SdkResult<Track[]>> {
 	if (!slug) return {data: null, error: {message: 'Missing channel slug'}}
-	const {data, error} = await supabase
-		.from('channel_tracks')
-		.select('*')
-		.eq('slug', slug)
-		.order('created_at', {ascending: false})
-		.limit(limit)
-
-	if (error) return {data: null, error}
-	return {data: data as Track[], error: null}
+	const pageSize = 1000
+	const tracks: Track[] = []
+	for (let from = 0; from < limit; from += pageSize) {
+		const to = Math.min(from + pageSize, limit) - 1
+		const {data, error} = await supabase
+			.from('channel_tracks')
+			.select('*')
+			.eq('slug', slug)
+			.order('created_at', {ascending: false})
+			.order('id', {ascending: false})
+			.range(from, to)
+		if (error) return {data: null, error}
+		tracks.push(...(data as Track[]))
+		if (data.length <= to - from) break
+	}
+	return {data: tracks, error: null}
 }
 
 /**
